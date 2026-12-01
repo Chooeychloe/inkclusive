@@ -36,19 +36,6 @@
 	});
 
 
-	// let doubled = $derived.by(() => {
-	// 	if (difference == 0) {
-	// 		return 100;
-	// 	} else if (difference > 0 && difference <= 0.2) {
-	// 		return 80;
-	// 	} else if (difference > 0.2 && difference <= 0.5) {
-	// 		return 50;
-	// 	} else if (difference > 0.5 && difference <= 1) {
-	// 		return 20;
-	// 	} else {
-	// 		return 0;
-	// 	}
-	// });
 </script>
 
 <ScrollArea
@@ -60,15 +47,8 @@
 				<ListChecks class="size-5" aria-hidden="true" />
 				<Card.Title class="text-lg">Document-level reflection</Card.Title>
 			</div>
-			<Card.Description class="leading-relaxed">
-				Review recurring wording patterns, then consider how the document’s framing may affect its readers.
-			</Card.Description>
 		</Card.Header>
 		<Card.Content class="space-y-4">
-			<div class="rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-sm leading-relaxed text-foreground" role="note">
-				This overview summarizes rule-based wording matches. It does not understand the document’s full meaning or determine whether its ideas are gender-sensitive. Check each signal in context.
-			</div>
-
 			{#if findingGroups.length}
 				<div class="space-y-3">
 					<h3 class="text-sm font-semibold">Patterns flagged in this document</h3>
@@ -89,7 +69,7 @@
 				</div>
 			{:else}
 				<p class="rounded-lg border border-border bg-muted/40 p-3 text-sm leading-relaxed text-muted-foreground">
-					The wording rules found no gender-fair language matches. They do not assess the document’s overall ideas, so use the reflection questions below as well.
+					No wording patterns were flagged in this document.
 				</p>
 			{/if}
 

@@ -99,7 +99,7 @@ The previous unversioned routes remain as compatibility aliases but are omitted 
 
 ## Request flow and storage
 
-The web client posts the current document text to `/api/v1/grammar`, reviews those corrections, and then posts it to `/api/v1/gfl` with any name and pronoun preferences. The client uses each correction's character range to apply a chosen replacement to the editor. LanguageTool performs grammar analysis; `main_gfl.py` uses spaCy and the configured term CSV for gender-fair pattern detection.
+The web client posts the current document text to `/api/v1/grammar`, reviews those corrections, and then posts it to `/api/v1/gfl`. The client uses each correction's character range to apply a chosen replacement to the editor. LanguageTool performs grammar analysis; `main_gfl.py` uses spaCy and the configured term CSV for gender-fair pattern detection.
 
 `main.py` defines the HTTP endpoints and per-client rate limiter. `schemas.py` validates request bodies. `csvCrud.py` reads and writes `gendered_terms.csv`, with one term and its alternatives per row. Additional term category, guidance, and example metadata is stored in `gendered_terms_metadata.json` so the CSV remains readable by the checker. `count.py` manages `count.csv`.
 

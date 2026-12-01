@@ -5,7 +5,6 @@ import { progressStore } from '$lib/stores/progressStore';
 import { get } from 'svelte/store';
 import { revisedTextStore } from '$lib/stores/revisedTextStore';
 import { toast } from 'svelte-sonner';
-import { getSavedPronounPreferenceMap } from '$lib/features/suggestion-bot/entities/formSchema';
 import { ignoreGrammarStore } from '$lib/stores/ignoreStore';
 import { getCount } from './countService';
 import { env } from '$env/dynamic/public';
@@ -81,7 +80,6 @@ export async function grammarCheckService(nextSlide: () => void) {
 }
 
 export async function glfCheckService(nextSlide: () => void) {
-	const preferenceMap = getSavedPronounPreferenceMap();
 	genderFairReviewFindings.set([]);
 
 	// For Deployment
@@ -92,8 +90,7 @@ export async function glfCheckService(nextSlide: () => void) {
 				'Content-Type': 'application/json'
 			},
 			body: JSON.stringify({
-				prompt: get(textContent),
-				pronoun_map: preferenceMap
+				prompt: get(textContent)
 			})
 		});
 

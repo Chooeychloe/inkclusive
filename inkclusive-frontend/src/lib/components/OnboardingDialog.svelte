@@ -11,7 +11,7 @@
 		{ element: '#workspace-scan', popover: { title: 'Scan a document', description: 'Extract text from PDF, DOCX, JPG, JPEG, and PNG files. Check extracted text for errors before reviewing it.', side: 'right' } },
 		{ element: '#workspace-history', popover: { title: 'Review history', description: 'Return to or remove review snapshots saved in this browser. History stays on this device.', side: 'right' } },
 		{ element: '.step-4', popover: { title: 'AI Companion', description: 'Run the grammar review first, then continue to gender-fair suggestions. Review each suggestion and apply or ignore it based on context.', side: 'left' } },
-		{ element: '.step-5', popover: { title: 'Pronoun preferences', description: 'Add names and known pronouns here when they matter to your document. These preferences guide the gender-fair check.', side: 'left' } },
+		{ element: '.step-5', popover: { title: 'Review suggestions', description: 'Use the companion panel to review grammar and gender-fair language suggestions.', side: 'left' } },
 		{ element: '[aria-label="Open help and preferences"]', popover: { title: 'Help and preferences', description: 'Reopen this tour, find keyboard commands, or switch the display theme from this menu.', side: 'bottom' } }
 	];
 

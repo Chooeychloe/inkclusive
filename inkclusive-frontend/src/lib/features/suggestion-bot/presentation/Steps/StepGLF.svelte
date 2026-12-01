@@ -26,8 +26,21 @@
 		shiftAppliedOffsets(suggestion.offSet, suggestion.originalText.length, correctionString.length);
 		appliedSuggestions = [...appliedSuggestions.filter((item) => item.applied), { suggestion, applied: true, currentOffset: suggestion.offSet }];
 		enqueueReplacements([suggestion]);
-		$aiSuggestions = $aiSuggestions.filter((_, itemIndex) => itemIndex !== index);
+		$aiSuggestions = shiftPendingOffsets(
+			$aiSuggestions.filter((_, itemIndex) => itemIndex !== index),
+			suggestion.offSet,
+			suggestion.originalText.length,
+			correctionString.length
+		);
 		reviewTab = 'applied';
+	}
+
+	function shiftPendingOffsets(items: TSuggestion[], position: number, oldLength: number, newLength: number) {
+		const delta = newLength - oldLength;
+		if (!delta) return items;
+		return items.map((item) => item.offSet > position
+			? { ...item, offSet: item.offSet + delta, endSet: item.endSet + delta }
+			: item);
 	}
 
 	function shiftAppliedOffsets(position: number, oldLength: number, newLength: number) {
@@ -61,21 +74,23 @@
 
 	function undoApplied(index: number) {
 		const item = appliedSuggestions[index];
-		if (!item?.applied || hasSuggestions) return;
+		if (!item?.applied) return;
 		const { suggestion, currentOffset } = item;
 		enqueueReplacements([{ ...suggestion, offSet: currentOffset, endSet: currentOffset + suggestion.chosenReplacement.length, chosenReplacement: suggestion.originalText }]);
 		$GLFScore = Math.max(0, $GLFScore - 1);
 		shiftAppliedOffsets(currentOffset, suggestion.chosenReplacement.length, suggestion.originalText.length);
+		$aiSuggestions = shiftPendingOffsets($aiSuggestions, currentOffset, suggestion.chosenReplacement.length, suggestion.originalText.length);
 		appliedSuggestions[index] = { ...item, applied: false };
 		appliedSuggestions = [...appliedSuggestions];
 	}
 	function redoApplied(index: number) {
 		const item = appliedSuggestions[index];
-		if (!item || item.applied || hasSuggestions) return;
+		if (!item || item.applied) return;
 		const { suggestion, currentOffset } = item;
 		enqueueReplacements([{ ...suggestion, offSet: currentOffset, endSet: currentOffset + suggestion.originalText.length, chosenReplacement: suggestion.chosenReplacement }]);
 		$GLFScore += 1;
 		shiftAppliedOffsets(currentOffset, suggestion.originalText.length, suggestion.chosenReplacement.length);
+		$aiSuggestions = shiftPendingOffsets($aiSuggestions, currentOffset, suggestion.originalText.length, suggestion.chosenReplacement.length);
 		appliedSuggestions[index] = { ...item, applied: true };
 		appliedSuggestions = [...appliedSuggestions];
 	}
@@ -159,7 +174,7 @@
 	</div>
 	{#if reviewTab === 'applied' && hasSuggestions}
 		<p class="mb-3 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs leading-relaxed text-muted-foreground" role="status">
-			Finish accepting or ignoring the remaining suggestions to enable undo and redo.
+				You can undo or redo applied revisions while reviewing the remaining suggestions.
 		</p>
 	{/if}
 	{#if reviewTab === 'pending'}
@@ -172,7 +187,7 @@
 		{/if}
 	{:else if appliedSuggestions.length}
 		{#each appliedSuggestions as item, index}
-			<SuggestionCard suggestion={item.suggestion} index={index} removeMe={() => {}} ignoreMe={() => {}} historyItem applied={item.applied} canUndo={item.applied && !hasSuggestions} canRedo={!item.applied && !hasSuggestions} undoApplied={() => undoApplied(index)} redoApplied={() => redoApplied(index)} />
+						<SuggestionCard suggestion={item.suggestion} index={index} removeMe={() => {}} ignoreMe={() => {}} historyItem applied={item.applied} canUndo={item.applied} canRedo={!item.applied} undoApplied={() => undoApplied(index)} redoApplied={() => redoApplied(index)} />
 		{/each}
 	{:else}
 		<div class="rounded-xl border border-dashed border-border bg-card/60 px-4 py-6 text-center"><p class="text-sm font-medium text-foreground">No applied suggestions yet</p></div>

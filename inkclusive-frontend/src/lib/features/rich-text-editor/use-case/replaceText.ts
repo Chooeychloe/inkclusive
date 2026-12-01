@@ -1,8 +1,6 @@
 import { EditorState, Transaction } from 'prosemirror-state';
 import { Mark } from 'prosemirror-model';
 import type { TSuggestion } from '$lib/features/suggestion-bot/entities/suggestions';
-import { textContent } from '$lib/stores/textFromEditorStore';
-import { get } from 'svelte/store';
 
 interface FormattingSegment {
 	from: number;
@@ -116,9 +114,6 @@ export function replaceWordInDocument(
 
 	if (transaction.docChanged) {
 		dispatch(transaction);
-		console.log('REPLACE: ' + transaction.doc.textContent);
-		textContent.set(transaction.doc.textContent);
-		console.log('After: ' + get(textContent));
 	}
 }
 
@@ -130,15 +125,16 @@ function convertTextOffsetsToDocPositions(
 	textOffsetStart: number,
 	textOffsetEnd: number
 ): { from: number; to: number } | null {
-	let currentTextPos = 0;
 	let docPosStart: number | null = null;
 	let docPosEnd: number | null = null;
 
 	doc.descendants((node: any, pos: number) => {
 		if (node.isText) {
 			const nodeTextLength = node.text.length;
-			const nodeTextStart = currentTextPos;
-			const nodeTextEnd = currentTextPos + nodeTextLength;
+			// Keep offsets consistent with the newline-separated text sent to
+			// the backend, while translating into ProseMirror positions.
+			const nodeTextStart = doc.textBetween(0, pos, '\n').length;
+			const nodeTextEnd = nodeTextStart + nodeTextLength;
 
 			// Check if our target start position is in this text node
 			if (
@@ -153,8 +149,6 @@ function convertTextOffsetsToDocPositions(
 			if (docPosEnd === null && textOffsetEnd >= nodeTextStart && textOffsetEnd <= nodeTextEnd) {
 				docPosEnd = pos + (textOffsetEnd - nodeTextStart);
 			}
-
-			currentTextPos += nodeTextLength;
 
 			// Early exit if we found both positions
 			if (docPosStart !== null && docPosEnd !== null) {

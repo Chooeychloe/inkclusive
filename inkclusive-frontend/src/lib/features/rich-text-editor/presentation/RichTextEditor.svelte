@@ -11,7 +11,7 @@ import { history, closeHistory, undo, redo, undoDepth, redoDepth } from 'prosemi
 
 	import ToolBar from './ToolBar.svelte';
 	// import ExportButton from './ExportButton.svelte';
-	import createLinterPlugin from '../use-case/LinterPlugin';
+import createLinterPlugin, { updateLinterSuggestions } from '../use-case/LinterPlugin';
 	import { extendedKeyMap, myKeymap } from '$lib/features/rich-text-editor/entities/keymaps';
 	import { placeholder } from '$lib/features/rich-text-editor/use-case/PlaceHolderPlugin';
 	import { keymap } from 'prosemirror-keymap';
@@ -85,29 +85,20 @@ import { editorHistoryStore } from '$lib/stores/editorHistoryStore';
 	// when stores has changed, the plugins must be reconfigured
 	function reconfigureAllPlugins(): void {
 		if (view != null) {
-			linterPlugin = createLinterPlugin($aiSuggestions);
-			const state = view.state.reconfigure({
-				plugins: [
-					linterPlugin,
-					historyPlugin,
-					extendedKeyMap,
-					keymap(baseKeymap),
-					myKeymap,
-					placeholder('Type your text here'),
-					buildInputRules(mySchema),
-					cleanPastePlugin
-				]
-			});
-
-			view.updateState(state);
+			// Update the existing plugin so its mapped ranges survive accepted
+			// suggestions being removed from the pending list.
+			const transaction = view.state.tr;
+			updateLinterSuggestions(transaction, $aiSuggestions);
+			view.dispatch(transaction);
 			syncUndoAvailability();
 		}
 	}
 
 	$effect(() => {
-		if (aiSuggestions) {
-			reconfigureAllPlugins();
-		}
+		// Read the store value so Svelte reruns this when a check replaces the
+		// suggestion list (including when a subsequent check returns no findings).
+		$aiSuggestions;
+		reconfigureAllPlugins();
 	});
 
 	function resetHistory() {
@@ -185,9 +176,8 @@ import { editorHistoryStore } from '$lib/stores/editorHistoryStore';
 			{
 				element: '.step-5',
 				popover: {
-					title: 'Pronoun preferences',
-					description:
-						'Add a person’s name and pronouns here to guide suggestions for that person.'
+					title: 'Review suggestions',
+					description: 'Use the companion panel to review grammar and gender-fair language suggestions.'
 				}
 			},
 			{
@@ -264,7 +254,7 @@ import { editorHistoryStore } from '$lib/stores/editorHistoryStore';
 				view!.updateState(newState);
 				syncUndoAvailability();
 				view!.dom.dispatchEvent(new Event('inkclusive:selectionchange'));
-				$textContent = newState.doc.textContent.toString();
+				$textContent = newState.doc.textBetween(0, newState.doc.content.size, '\n');
 				const fragment = DOMSerializer.fromSchema(mySchema).serializeFragment(newState.doc.content);
 				const div = document.createElement('div');
 				div.appendChild(fragment);

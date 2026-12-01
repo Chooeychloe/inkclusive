@@ -16,10 +16,9 @@ The Help & preferences menu contains the light/dark theme switch, keyboard comma
 
 1. Open **Write**. Enter a document title and type or paste text into the editor. The editor supports headings, normal paragraphs, bold, italic, underline, font styling, alignment, and lists from its toolbar. Use undo and redo to reverse edits.
 2. Inkclusive saves the current draft automatically in this browser on this device. The save status appears below the title/toolbar. Drafts are not synced between devices or sent to the server until you run a check. Keep a separate copy of important work.
-3. Open the **AI Companion** settings (gear) to enter name and preferred-pronoun preferences when the document identifies people whose pronouns are known. These preferences guide the gender-fair check; they are not identity verification.
-4. In the companion panel, choose the grammar check. Review the grammar suggestions and their proposed replacements. Apply individual suggestions or use the available apply-all action; ignore suggestions that do not fit your meaning. While reviewing the workflow, the editor is locked against direct edits. Return to the writing step to make broader edits.
-5. Continue to the gender-fair language check. Review the flagged wording, rationale/guidance, examples, and alternatives. Choose the replacement that fits, or ignore the suggestion. The checker uses configured term and language patterns, so context matters and results may include false positives or miss wording that needs attention.
-6. Finish the review to see the summary/analytics. Use the return/start-over control to begin another document. The full reset clears the current editor content; save or export anything you need first.
+3. In the companion panel, choose the grammar check. Review the grammar suggestions and their proposed replacements. Apply individual suggestions or use the available apply-all action; ignore suggestions that do not fit your meaning. While reviewing the workflow, the editor is locked against direct edits. Return to the writing step to make broader edits.
+4. Continue to the gender-fair language check. Review the flagged wording, rationale/guidance, examples, and alternatives. Choose the replacement that fits, or ignore the suggestion. The checker uses configured term and language patterns, so context matters and results may include false positives or miss wording that needs attention.
+5. Finish the review to see the summary/analytics. Use the return/start-over control to begin another document. The full reset clears the current editor content; save or export anything you need first.
 
 You may also use the editor's export controls to download a reviewed document as PDF or DOCX. Export is a copy; it does not publish or share the document.
 

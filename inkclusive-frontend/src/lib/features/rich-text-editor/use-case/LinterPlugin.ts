@@ -1,94 +1,108 @@
-import { Plugin } from 'prosemirror-state';
+import { Plugin, PluginKey, type Transaction } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
-import { Node as ProseMirrorNode } from 'prosemirror-model';
+import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { TSuggestion } from '$lib/features/suggestion-bot/entities/suggestions';
 
-const computeHighlightDecorations = (
-	doc: ProseMirrorNode,
-	lintArgs: TSuggestion[]
-): DecorationSet => {
-	const decorations: Decoration[] = [];
-	let plainOffset = 0; // Running count of characters + newlines seen so far
+type HighlightRange = { key: string; from: number; to: number; className: string };
+type LinterState = { suggestions: TSuggestion[]; ranges: HighlightRange[] };
 
-	// Iterate through the document nodes
-	doc.descendants((node: ProseMirrorNode, pos: number) => {
-		if (node.isText) {
-			const text = node.text || '';
-			const textLen = text.length;
+function suggestionKey(suggestion: TSuggestion): string {
+	// Offsets shift as earlier suggestions are accepted, so use the backend's
+	// stable finding identity to retain the mapped range for pending findings.
+	return `${suggestion.correctionType}:${suggestion.indexReplacement}:${suggestion.originalText}`;
+}
 
-			// Loop over all the suggestions (highlights)
-			lintArgs.forEach((lint) => {
-				// Check if the highlight (from, to) overlaps with the current text node
-				const start = lint.offSet + 1; // Adjust offset for ProseMirror position
-				const end = lint.endSet + 1;
+function classForCorrection(type: TSuggestion['correctionType']): string | undefined {
+	switch (type) {
+		case 'spelling': return 'linter-error';
+		case 'grammar': return 'linter-grammar';
+		case 'gfl': return 'linter-gfl';
+	}
+}
 
-				const nodesBefore: { type: string; pos: number }[] = [];
-				doc.nodesBetween(0, start, (node, pos) => {
-					if (node.isBlock && pos < start) {
-						nodesBefore.push({
-							type: node.type.name,
-							pos: pos
-						});
-					}
-					return true;
+function computeRanges(doc: ProseMirrorNode, suggestions: TSuggestion[]): HighlightRange[] {
+	const ranges: HighlightRange[] = [];
+	doc.descendants((node, pos) => {
+		if (!node.isText) return;
+		const textLength = node.text?.length ?? 0;
+		// Match the exact text sent to the backend, including paragraph breaks.
+		const plainOffset = doc.textBetween(0, pos, '\n').length;
+		for (const suggestion of suggestions) {
+			const from = Math.max(suggestion.offSet, plainOffset);
+			const to = Math.min(suggestion.endSet, plainOffset + textLength);
+			const className = classForCorrection(suggestion.correctionType);
+			if (className && from < to) {
+				ranges.push({
+					key: suggestionKey(suggestion),
+					from: pos + from - plainOffset,
+					to: pos + to - plainOffset,
+					className
 				});
-				console.log('nodes before', nodesBefore.length);
-				if (start < plainOffset + textLen && end > plainOffset) {
-					const localFrom = Math.max(start - plainOffset, 0);
-					const localTo = Math.min(end - plainOffset, textLen);
-					const startPos = pos + localFrom + nodesBefore.length - 1;
-					const endPos = pos + localTo + nodesBefore.length - 1;
-
-					if (startPos < endPos) {
-						// Create the appropriate decoration
-						switch (lint.correctionType) {
-							case 'spelling':
-								decorations.push(Decoration.inline(startPos, endPos, { class: 'linter-error' }));
-								break;
-							case 'grammar':
-								decorations.push(Decoration.inline(startPos, endPos, { class: 'linter-grammar' }));
-								break;
-							case 'gfl':
-								decorations.push(Decoration.inline(startPos, endPos, { class: 'linter-gfl' }));
-								break;
-						}
-					}
-				}
-			});
-
-			// Update plainOffset to account for the current text length
-			plainOffset += textLen;
-		} else if (node.isTextblock && node.type.name !== 'doc') {
-			// If the node is a block (like a paragraph or heading), account for the newline after it
-			plainOffset += 1;
+			}
 		}
 	});
 
-	// Return the created DecorationSet (or an empty one if no decorations)
-	return decorations.length > 0 ? DecorationSet.create(doc, decorations) : DecorationSet.empty;
-};
+	return ranges;
+}
 
-// Create the ProseMirror plugin
-const createLinterPlugin = (lintArgs: TSuggestion[]) =>
-	new Plugin({
+function createDecorationSet(doc: ProseMirrorNode, ranges: HighlightRange[]): DecorationSet {
+	const decorations = ranges
+		.filter(({ from, to }) => from >= 0 && from < to && to <= doc.content.size)
+		.map(({ from, to, className }) => Decoration.inline(from, to, { class: className }));
+	return decorations.length ? DecorationSet.create(doc, decorations) : DecorationSet.empty;
+}
+
+export const linterPluginKey = new PluginKey<LinterState>('inkclusive-linter');
+
+export function updateLinterSuggestions(transaction: Transaction, suggestions: TSuggestion[]) {
+	transaction.setMeta(linterPluginKey, suggestions);
+}
+
+const createLinterPlugin = (initialSuggestions: TSuggestion[]) =>
+	new Plugin<LinterState>({
+		key: linterPluginKey,
 		state: {
 			init(_, { doc }) {
-				// Compute decorations when the plugin is initialized
-				return computeHighlightDecorations(doc, lintArgs);
+				return { suggestions: initialSuggestions, ranges: computeRanges(doc, initialSuggestions) };
 			},
-			apply(tr, old, _, newState) {
-				if (tr.docChanged) {
-					// Recompute decorations when the document changes
-					return computeHighlightDecorations(newState.doc, lintArgs);
+			apply(transaction, previous, _oldState, newState) {
+				const incoming = transaction.getMeta(linterPluginKey) as TSuggestion[] | undefined;
+				if (incoming) {
+					// Keep mapped ranges for suggestions that are still pending. Compute
+					// positions only for newly received findings, against the current doc.
+					const existing = new Map<string, HighlightRange[]>();
+					for (const range of previous.ranges) {
+						const values = existing.get(range.key) ?? [];
+						values.push(range);
+						existing.set(range.key, values);
+					}
+					const additions = incoming.filter((item) => !existing.has(suggestionKey(item)));
+					const addedRanges = computeRanges(newState.doc, additions);
+					return {
+						suggestions: incoming,
+						ranges: incoming.flatMap((item) =>
+							existing.get(suggestionKey(item)) ?? addedRanges.filter((range) => range.key === suggestionKey(item))
+						)
+					};
 				}
-				// Return the old decorations if the document hasn't changed
-				return old;
+
+				if (!transaction.docChanged) return previous;
+				// Retain both endpoints through replacement. Keeping endpoints as
+				// positions lets undo/redo restore the range after deleted text returns.
+				return {
+					suggestions: previous.suggestions,
+					ranges: previous.ranges.map(({ key, from, to, className }) => ({
+						key,
+						from: transaction.mapping.map(from, -1),
+						to: transaction.mapping.map(to, 1),
+						className
+					}))
+				};
 			}
 		},
 		props: {
 			decorations(state) {
-				// Return the current state of decorations
-				return this.getState(state);
+				return createDecorationSet(state.doc, linterPluginKey.getState(state)?.ranges ?? []);
 			}
 		}
 	});
